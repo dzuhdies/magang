@@ -147,9 +147,12 @@ class StudentProgressController extends Controller
 
         // Cek hak akses: hanya siswa pemilik berkas atau pegawai/admin yang dapat mendownload
         if ($user->role === 'siswa') {
-            if (!$user->studentProfile || $user->studentProfile->id !== $progress->student_id) {
+            $isOwner = $user->studentProfile && (int) $user->studentProfile->id === (int) $progress->student_id;
+            if (!$isOwner) {
                 abort(403, 'Anda tidak memiliki hak akses ke berkas ini.');
             }
+        } elseif (!in_array($user->role, ['admin', 'pegawai'], true)) {
+            abort(403, 'Anda tidak memiliki hak akses ke berkas ini.');
         }
 
         if (!Storage::disk('public')->exists($progress->file_path)) {

@@ -42,9 +42,11 @@ php artisan migrate --force --seed || true
 # Optimize cache
 php artisan optimize:clear
 
-# Fix permissions
-chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+# Fix permissions without breaking the bind-mounted host user (uid 1000):
+# owner = laravel (uid 1000), group = www-data (php-fpm), setgid on directories.
+chown -R laravel:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+chmod -R u+rwX,g+rwX,o-w /var/www/html/storage /var/www/html/bootstrap/cache
+find /var/www/html/storage /var/www/html/bootstrap/cache -type d -exec chmod g+s {} +
 
 echo "===> Application setup complete. Starting services..."
 

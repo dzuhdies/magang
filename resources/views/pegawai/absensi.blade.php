@@ -55,6 +55,51 @@
             opacity: 0;
         }
 
+        /* Side photo drawer inside #detailAbsenModal (1 unified body, centered slide) */
+        .detail-photo-pane {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            pointer-events: none;
+            transition: max-height 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                        max-width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                        opacity 0.25s ease;
+        }
+        .detail-photo-pane.is-open {
+            max-height: 460px;
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .detail-photo-pane-inner {
+            transform: translateY(-8px);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .detail-photo-pane.is-open .detail-photo-pane-inner {
+            transform: translateY(0);
+        }
+        @media (min-width: 768px) {
+            .detail-photo-pane {
+                max-height: 90vh;
+                max-width: 0;
+            }
+            .detail-photo-pane.is-open {
+                max-width: 380px;
+            }
+            .detail-photo-pane-inner {
+                width: 380px;
+                transform: translateX(-16px);
+            }
+            .detail-photo-pane.is-open .detail-photo-pane-inner {
+                transform: translateX(0);
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .detail-photo-pane,
+            .detail-photo-pane-inner {
+                transition: none;
+            }
+        }
+
         /* Sidebar nav active state */
         .sidebar-nav-link.active {
             background-color: #ffffff;
@@ -231,9 +276,15 @@
                             </button>
                         </li>
                         <li>
-                            <button onclick="showMainContent('kalender'); closeSidebarMobile();" id="side-nav-kalender"
+                            <button type="button" onclick="showMainContent('kalender'); closeSidebarMobile();" id="side-nav-kalender"
                                 class="sidebar-nav-link w-full flex items-center justify-between px-3 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition">
                                 <span class="flex items-center gap-3"><i class="fa-solid fa-calendar-days w-4 text-center"></i> Kalender Sisa Kuota</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" onclick="showMainContent('kuota'); closeSidebarMobile();" id="side-nav-kuota"
+                                class="sidebar-nav-link cursor-pointer w-full flex items-center justify-between px-3 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition">
+                                <span class="flex items-center gap-3"><i class="fa-solid fa-sliders w-4 text-center" aria-hidden="true"></i> Kuota &amp; Desc</span>
                             </button>
                         </li>
                         <li>
@@ -1314,6 +1365,10 @@
 
                 </div>
 
+                <div id="main-content-kuota" class="main-content-view hidden space-y-6">
+                    @include('pegawai.partials.kuota-tab')
+                </div>
+
                 <div id="main-content-logbook" class="main-content-view hidden space-y-6">
                     @include('pegawai.partials.logbook-tab')
                 </div>
@@ -1801,8 +1856,10 @@
     </div>
 
     <!-- ================= MODAL: DETAIL PRESENSI SISWA (ADMIN STYLE) ================= -->
-    <div id="detailAbsenModal" class="modal hidden fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-        <div class="modal-content-box card p-6 shadow-xl w-full max-w-lg bg-white max-h-[90vh] overflow-y-auto">
+    <div id="detailAbsenModal" class="modal hidden fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50" onclick="if(event.target === this) closeModal('detailAbsenModal')">
+        <div id="detailAbsenCard" class="modal-content-box card shadow-xl bg-white max-w-[95vw] max-h-[90vh] overflow-hidden flex flex-col md:flex-row">
+            <!-- Panel Kiri: Detail Presensi -->
+            <div class="w-full md:w-[32rem] shrink-0 p-6 max-h-[90vh] overflow-y-auto">
             <!-- Modal Header -->
             <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
                 <div class="flex items-center gap-2.5">
@@ -1941,13 +1998,35 @@
             </div>
 
             <div class="flex items-center justify-between pt-4 border-t border-gray-100 mt-5">
-                <button type="button" onclick="showSiswaMagangDetailFromAbsen()" class="px-3 py-2 border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 text-xs font-semibold flex items-center gap-1.5 transition shadow-2xs">
+                <button type="button" onclick="showSiswaMagangDetailFromAbsen()" class="cursor-pointer px-3 py-2 border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 text-xs font-semibold flex items-center gap-1.5 transition shadow-2xs">
                     <i class="fa-solid fa-id-card-clip text-teal-600"></i>
                     <span>Lihat Biodata & Magang</span>
                 </button>
-                <button type="button" onclick="closeModal('detailAbsenModal')" class="px-4 py-2 border border-gray-200 text-gray-700 rounded-lg font-medium text-xs hover:bg-gray-50 transition">
+                <button type="button" onclick="closeModal('detailAbsenModal')" class="cursor-pointer px-4 py-2 border border-gray-200 text-gray-700 rounded-lg font-medium text-xs hover:bg-gray-50 transition">
                     Tutup
                 </button>
+            </div>
+            </div>
+
+            <!-- Panel Kanan: Pratinjau Foto Geser (1 Body dengan Pop Up) -->
+            <div id="detailAbsenPhotoPane" class="detail-photo-pane bg-gray-50/80 border-t md:border-t-0 md:border-l border-gray-100 flex flex-col shrink-0">
+                <div class="detail-photo-pane-inner p-5 flex flex-col h-full max-h-[90vh]">
+                    <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-200/70">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fa-solid fa-image text-blue-500 text-xs shrink-0" aria-hidden="true"></i>
+                            <span id="detailAbsenPhotoTitle" class="text-xs font-bold text-gray-900 truncate">Bukti Foto</span>
+                        </div>
+                        <button type="button" onclick="closeDetailAbsenPhoto()" aria-label="Tutup pratinjau foto"
+                            class="cursor-pointer w-7 h-7 rounded-lg hover:bg-gray-200/70 text-gray-500 hover:text-gray-900 flex items-center justify-center transition shrink-0"
+                            title="Tutup Foto">
+                            <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="flex-1 flex items-center justify-center overflow-hidden rounded-xl bg-gray-900/5 border border-gray-200/70 p-2">
+                        <img id="detailAbsenPhotoImg" src="" alt="Preview Bukti Foto Presensi"
+                            class="w-full h-auto max-h-[65vh] rounded-lg object-contain">
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -2176,16 +2255,6 @@
         </div>
     </div>
 
-    <!-- ================= IMAGE LIGHTBOX MODAL ================= -->
-    <div id="imageLightboxModal" class="modal hidden fixed inset-0 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 z-60" onclick="closeImageLightbox()">
-        <div class="relative max-w-md w-full" onclick="event.stopPropagation()">
-            <button type="button" onclick="closeImageLightbox()" class="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-white text-gray-800 font-bold text-sm flex items-center justify-center shadow-lg hover:bg-gray-100 transition">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-            <img id="lightboxImage" src="" alt="Preview Full" class="w-full h-auto max-h-[80vh] rounded-2xl object-contain shadow-2xl border-2 border-white/20">
-        </div>
-    </div>
-
     <!-- ================= MODAL: DETAIL KUOTA TANGGAL ================= -->
     <div id="pegawaiDateDetailModal" class="modal hidden fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50" onclick="if(event.target === this) closeModal('pegawaiDateDetailModal')">
         <div class="modal-content-box card p-6 shadow-xl w-full max-w-xl bg-white max-h-[85vh] overflow-y-auto">
@@ -2214,6 +2283,83 @@
                     Tutup
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL: EDIT KUOTA & DESKRIPSI DIVISI (PEGAWAI SEMUA DIVISI) -->
+    <div id="pegawaiDivisiEditModal" class="modal hidden fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="pegawaiDivisiEditTitle">
+        <div class="modal-content-box card p-6 shadow-xl w-full max-w-lg bg-white max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center font-bold" aria-hidden="true">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <div>
+                        <h3 id="pegawaiDivisiEditTitle" class="text-sm font-bold text-gray-900">Edit Kuota, Deskripsi &amp; Kerjaan</h3>
+                        <p id="pegawaiDivisiEditSubtitle" class="text-xs text-gray-500">Perbarui kuota kursi, deskripsi, dan daftar kerjaan divisi</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('pegawaiDivisiEditModal')" aria-label="Tutup dialog"
+                    class="cursor-pointer w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-black flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <form id="formPegawaiEditDivisi" method="POST" class="space-y-4">
+                @csrf
+                @method('PUT')
+                <div class="modal-error-box hidden p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-medium flex items-start gap-2.5"></div>
+
+                <div>
+                    <label for="pegawaiEditDivisiNama" class="block text-xs font-medium text-gray-700 mb-1">Nama Divisi</label>
+                    <input type="text" id="pegawaiEditDivisiNama" readonly
+                        class="w-full px-3 py-2 text-xs font-semibold text-gray-700 bg-gray-50 border border-gray-200 rounded-lg">
+                </div>
+
+                <div>
+                    <label for="pegawaiEditDivisiKuota" class="block text-xs font-medium text-gray-700 mb-1">Kapasitas Kuota Kursi (Bersamaan)</label>
+                    <input type="number" name="kuota" id="pegawaiEditDivisiKuota" min="1" max="100" required
+                        class="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-gray-900">
+                </div>
+
+                <div>
+                    <label for="pegawaiEditDivisiDeskripsi" class="block text-xs font-medium text-gray-700 mb-1">Deskripsi Tugas</label>
+                    <textarea name="deskripsi" id="pegawaiEditDivisiDeskripsi" rows="3"
+                        class="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-gray-900"></textarea>
+                </div>
+
+                <div class="space-y-2 pt-2 border-t border-gray-100">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-800">Daftar Aktivitas &amp; Kerjaan Magang</span>
+                            <p class="text-[11px] text-gray-500">Ubah per nomor atau tambah/kurang nomor aktivitas</p>
+                        </div>
+                        <button type="button" onclick="addPegawaiAktivitasRow('pegawaiModalAktivitasList')"
+                            class="cursor-pointer px-2.5 py-1.5 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold border border-teal-200 transition flex items-center gap-1">
+                            <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
+                            <span>Tambah Nomor</span>
+                        </button>
+                    </div>
+                    <div id="pegawaiModalAktivitasList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <input type="hidden" name="is_active" value="0">
+                    <input type="checkbox" name="is_active" id="pegawaiEditDivisiIsActive" value="1" class="cursor-pointer w-4 h-4 rounded text-gray-900">
+                    <label for="pegawaiEditDivisiIsActive" class="cursor-pointer text-xs font-medium text-gray-800">Aktifkan pendaftaran untuk divisi ini</label>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                    <button type="button" onclick="closeModal('pegawaiDivisiEditModal')"
+                        class="cursor-pointer px-3.5 py-2 rounded-lg border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 transition">
+                        Batal
+                    </button>
+                    <button type="submit"
+                        class="cursor-pointer px-4 py-2 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-medium shadow-sm transition">
+                        Simpan Perubahan
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -2309,6 +2455,7 @@
                     'absensi': 'Rekap Presensi & Kehadiran Siswa',
                     'siswa': 'Daftar Siswa Magang Aktif',
                     'kalender': 'Kalender Sisa Kuota Divisi',
+                    'kuota': 'Kuota & Deskripsi Divisi',
                     'logbook': 'Review Logbook & Berkas Bulanan',
                     'history': 'Riwayat Alumni Peserta Magang'
                 };
@@ -2383,6 +2530,9 @@
                 document.body.style.overflow = '';
                 const errBox = modal.querySelector('.modal-error-box');
                 if (errBox) errBox.classList.add('hidden');
+                if (modalId === 'detailAbsenModal') {
+                    closeDetailAbsenPhoto();
+                }
             }
         }
 
@@ -3279,6 +3429,7 @@
                     }
                 }
 
+                closeDetailAbsenPhoto();
                 showModal('detailAbsenModal');
             } catch (err) {
                 console.error("Gagal membuka detail presensi:", err);
@@ -3503,20 +3654,41 @@
             showModal('modalUbahPeriodePegawai');
         }
 
-        // 8. Image Lightbox Zoom
+        // 8. Side Photo Preview inside #detailAbsenModal
+        let activeDetailPhotoType = null;
+
         function zoomModalImage(type) {
             if (!currentModalData) return;
             const src = (type === 'fotoMasuk') ? currentModalData.foto_masuk_url : currentModalData.foto_keluar_url;
             if (!src) return;
 
-            const lightbox = document.getElementById('imageLightboxModal');
-            const img = document.getElementById('lightboxImage');
+            const pane = document.getElementById('detailAbsenPhotoPane');
+            const img = document.getElementById('detailAbsenPhotoImg');
+            const title = document.getElementById('detailAbsenPhotoTitle');
+            if (!pane || !img) return;
+
+            // Klik foto yang sama saat terbuka -> tutup panel
+            if (pane.classList.contains('is-open') && activeDetailPhotoType === type) {
+                closeDetailAbsenPhoto();
+                return;
+            }
+
+            activeDetailPhotoType = type;
             img.src = src;
-            lightbox.classList.remove('hidden');
+            if (title) {
+                title.textContent = (type === 'fotoMasuk') ? 'Bukti Foto Masuk' : 'Bukti Foto Pulang';
+            }
+            pane.classList.add('is-open');
+        }
+
+        function closeDetailAbsenPhoto() {
+            const pane = document.getElementById('detailAbsenPhotoPane');
+            if (pane) pane.classList.remove('is-open');
+            activeDetailPhotoType = null;
         }
 
         function closeImageLightbox() {
-            document.getElementById('imageLightboxModal')?.classList.add('hidden');
+            closeDetailAbsenPhoto();
         }
 
         // 9. Calendar Functions
@@ -3899,6 +4071,107 @@
 
             showModal('pegawaiDateDetailModal');
         }
+
+        // 9b. Pengelolaan Kuota, Deskripsi & Aktivitas Divisi Pegawai
+        function renderPegawaiAktivitasList(containerId, items) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+            const list = (Array.isArray(items) && items.length > 0) ? items : [''];
+            list.forEach(val => addPegawaiAktivitasRow(containerId, val));
+        }
+
+        function addPegawaiAktivitasRow(containerId, val = '') {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            const count = container.querySelectorAll('.pegawai-aktivitas-row').length + 1;
+            const row = document.createElement('div');
+            row.className = 'pegawai-aktivitas-row flex items-center gap-2';
+            const safeVal = String(val ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+            row.innerHTML = `
+                <span class="row-number w-6 h-6 rounded-full bg-gray-100 text-gray-700 font-bold text-[11px] flex items-center justify-center shrink-0 border border-gray-200">
+                    ${count}
+                </span>
+                <input type="text" name="aktivitas[]" value="${safeVal}"
+                    aria-label="Aktivitas atau tugas ke-${count}"
+                    placeholder="Aktivitas / tugas ke-${count}..."
+                    class="flex-1 px-3 py-2 text-xs text-gray-800 border border-gray-200 rounded-lg focus:outline-none focus:border-gray-900 bg-white">
+                <button type="button" onclick="removePegawaiAktivitasRow(this)"
+                    aria-label="Hapus aktivitas nomor ${count}"
+                    class="cursor-pointer w-9 h-9 rounded-lg text-gray-500 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition shrink-0" title="Hapus nomor ini">
+                    <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                </button>
+            `;
+            container.appendChild(row);
+            reindexPegawaiAktivitasRows(containerId);
+        }
+
+        function removePegawaiAktivitasRow(btn) {
+            const container = btn.closest('#pegawaiInlineAktivitasList, #pegawaiModalAktivitasList');
+            const row = btn.closest('.pegawai-aktivitas-row');
+            if (!container || !row) return;
+            if (container.querySelectorAll('.pegawai-aktivitas-row').length <= 1) {
+                const input = row.querySelector('input');
+                if (input) input.value = '';
+                return;
+            }
+            row.remove();
+            reindexPegawaiAktivitasRows(container.id);
+        }
+
+        function reindexPegawaiAktivitasRows(containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.querySelectorAll('.pegawai-aktivitas-row').forEach((row, idx) => {
+                const numSpan = row.querySelector('.row-number');
+                if (numSpan) numSpan.textContent = idx + 1;
+                const input = row.querySelector('input');
+                if (input) {
+                    input.setAttribute('aria-label', `Aktivitas atau tugas ke-${idx + 1}`);
+                    if (!input.value) input.placeholder = `Aktivitas / tugas ke-${idx + 1}...`;
+                }
+                const delBtn = row.querySelector('button');
+                if (delBtn) delBtn.setAttribute('aria-label', `Hapus aktivitas nomor ${idx + 1}`);
+            });
+        }
+
+        function openPegawaiEditDivisi(actionUrl, namaDivisi, deskripsi, kuota, isActive, activitiesData) {
+            const form = document.getElementById('formPegawaiEditDivisi');
+            if (!form) return;
+            form.action = actionUrl;
+            document.getElementById('pegawaiEditDivisiNama').value = namaDivisi || '';
+            document.getElementById('pegawaiEditDivisiDeskripsi').value = deskripsi || '';
+            document.getElementById('pegawaiEditDivisiKuota').value = kuota || 1;
+            document.getElementById('pegawaiEditDivisiIsActive').checked = Boolean(isActive);
+
+            let activities = [];
+            if (Array.isArray(activitiesData)) {
+                activities = activitiesData;
+            } else if (typeof activitiesData === 'string') {
+                try { activities = JSON.parse(activitiesData); } catch (e) { activities = []; }
+            }
+            renderPegawaiAktivitasList('pegawaiModalAktivitasList', activities);
+            showModal('pegawaiDivisiEditModal');
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const photoPane = document.getElementById('detailAbsenPhotoPane');
+                if (photoPane && photoPane.classList.contains('is-open')) {
+                    closeDetailAbsenPhoto();
+                    return;
+                }
+                const detailModal = document.getElementById('detailAbsenModal');
+                if (detailModal && !detailModal.classList.contains('hidden')) {
+                    closeModal('detailAbsenModal');
+                    return;
+                }
+                const openEdit = document.getElementById('pegawaiDivisiEditModal');
+                if (openEdit && !openEdit.classList.contains('hidden')) {
+                    closeModal('pegawaiDivisiEditModal');
+                }
+            }
+        });
 
         // 10. Initialization on DOMContentLoaded
         document.addEventListener('DOMContentLoaded', function() {

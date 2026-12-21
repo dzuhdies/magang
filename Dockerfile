@@ -57,8 +57,11 @@ RUN useradd -G www-data,root -u $uid -d /home/$user $user || true \
     && chown -R $user:$user /home/$user
 
 # Set proper permissions for storage, cache, and bootstrap
-RUN chown -R www-data:www-data /var/www/html \
-    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+# Keep the bind-mounted files owned by the host-mapped user (uid 1000) while
+# allowing php-fpm (www-data) to write via the shared group.
+RUN chown -R laravel:www-data /var/www/html \
+    && chmod -R u+rwX,g+rwX,o-w /var/www/html/storage /var/www/html/bootstrap/cache \
+    && find /var/www/html/storage /var/www/html/bootstrap/cache -type d -exec chmod g+s {} +
 
 EXPOSE 80
 

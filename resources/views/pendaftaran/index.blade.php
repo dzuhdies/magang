@@ -1172,12 +1172,19 @@
                                         <div><span class="text-gray-400">WhatsApp:</span> <strong class="text-gray-800">{{ $anggota->no_hp ?: '-' }}</strong></div>
                                     </div>
 
-                                    <div class="pt-2 border-t border-gray-100 flex items-center gap-2">
+                                    <div class="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-2">
                                         @if($anggota->cv_path)
                                         <a href="{{ asset('storage/' . $anggota->cv_path) }}" target="_blank"
                                             class="px-2.5 py-1 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 text-xs font-medium transition flex items-center gap-1.5">
                                             <i class="fa-solid fa-file-pdf text-rose-500"></i>
                                             <span>Lihat CV</span>
+                                        </a>
+                                        @endif
+                                        @if($anggota->surat_pengantar_path)
+                                        <a href="{{ asset('storage/' . $anggota->surat_pengantar_path) }}" target="_blank"
+                                            class="px-2.5 py-1 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 text-xs font-medium transition flex items-center gap-1.5">
+                                            <i class="fa-solid fa-file-pdf text-rose-500"></i>
+                                            <span>Lihat Surat Pengantar</span>
                                         </a>
                                         @endif
                                         @if($anggota->portofolio_path)
@@ -1330,10 +1337,36 @@
                                 </div>
                             </div>
 
+                            <div class="pt-2 border-t border-gray-100 space-y-2">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                                    <label class="block text-xs font-semibold text-gray-700">
+                                        Surat Pengantar Kampus
+                                        <span class="text-[11px] font-normal text-gray-400">(Format PDF, Maks. 3MB)</span>
+                                    </label>
+                                    @if($pesertaProfile?->surat_pengantar_path)
+                                    <a href="{{ asset('storage/' . $pesertaProfile->surat_pengantar_path) }}" target="_blank"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold transition self-start sm:self-auto shrink-0 shadow-2xs">
+                                        <i class="fa-solid fa-file-pdf text-rose-500"></i>
+                                        <span>Lihat Surat Pengantar Tersimpan</span>
+                                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-gray-400"></i>
+                                    </a>
+                                    @endif
+                                </div>
+                                <div class="w-full">
+                                    <input type="file" name="surat_pengantar" accept=".pdf"
+                                        class="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200 cursor-pointer">
+                                    @if($pesertaProfile?->surat_pengantar_path)
+                                    <p class="text-[11px] text-gray-400 mt-1">
+                                        * File surat pengantar kampus sudah tersimpan di sistem. Unggah file baru hanya jika ingin menggantinya.
+                                    </p>
+                                    @endif
+                                </div>
+                            </div>
+
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-100">
                                 <div class="space-y-1.5">
                                     <label class="block text-xs font-semibold text-gray-700">
-                                        Berkas Portofolio (Opsional)
+                                        Berkas Portofolio
                                         <span class="text-[10px] font-normal text-gray-400">(PDF, Maks. 10MB)</span>
                                     </label>
                                     <input type="file" name="portofolio_file" accept=".pdf"
@@ -2360,9 +2393,106 @@
             });
         }
 
-        // ================= 10. AUTOCOMPLETE ASAL UNIVERSITAS (API UNIV) =================
+        // ================= 10. AUTOCOMPLETE ASAL UNIVERSITAS (DATA CSV LOKAL) =================
         let univDebounceTimer = null;
-        let univAbortController = null;
+        let univDataCache = null;
+        let univLoadingPromise = null;
+
+        function parseUniversitasCsv(text) {
+            const rows = [];
+            let row = [];
+            let field = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                const ch = text[i];
+
+                if (inQuotes) {
+                    if (ch === '"') {
+                        if (text[i + 1] === '"') {
+                            field += '"';
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        field += ch;
+                    }
+                } else if (ch === '"') {
+                    inQuotes = true;
+                } else if (ch === ',') {
+                    row.push(field);
+                    field = '';
+                } else if (ch === '\n' || ch === '\r') {
+                    if (ch === '\r' && text[i + 1] === '\n') i++;
+                    row.push(field);
+                    field = '';
+                    rows.push(row);
+                    row = [];
+                } else {
+                    field += ch;
+                }
+            }
+
+            if (field.length > 0 || row.length > 0) {
+                row.push(field);
+                rows.push(row);
+            }
+
+            return rows.slice(1)
+                .map((cols) => (cols[1] || '').trim())
+                .filter((name) => name.length > 0);
+        }
+
+        function loadUniversitasData() {
+            if (univDataCache) return Promise.resolve(univDataCache);
+            if (!univLoadingPromise) {
+                const csvUrl = @json(asset('perguruan-tinggi-cleaned.csv'));
+                univLoadingPromise = fetch(csvUrl, {
+                    headers: {
+                        'Accept': 'text/csv,text/plain,*/*'
+                    }
+                })
+                    .then((res) => {
+                        if (!res.ok) throw new Error('Status respon tidak berhasil: ' + res.status);
+                        return res.text();
+                    })
+                    .then((text) => {
+                        univDataCache = parseUniversitasCsv(text);
+                        return univDataCache;
+                    })
+                    .finally(() => {
+                        univLoadingPromise = null;
+                    });
+            }
+            return univLoadingPromise;
+        }
+
+        function searchUniversitas(names, query, limit = 5) {
+            const q = query.trim().toLowerCase();
+            if (!q) return [];
+
+            const starts = [];
+            const wordStarts = [];
+            const contains = [];
+
+            for (const name of names) {
+                const lower = name.toLowerCase();
+                const idx = lower.indexOf(q);
+                if (idx === -1) continue;
+
+                if (idx === 0) {
+                    starts.push(name);
+                    if (starts.length >= limit) break;
+                } else if (lower[idx - 1] === ' ') {
+                    wordStarts.push(name);
+                } else {
+                    contains.push(name);
+                }
+            }
+
+            return starts.concat(wordStarts, contains).slice(0, limit);
+        }
 
         function initUniversitasAutocomplete() {
             const input = document.getElementById('inputAsalUniv');
@@ -2506,16 +2636,15 @@
                 });
             }
 
+            let searchSequence = 0;
+
             async function executeSearchUniversitas(q) {
                 if (!q || q.length < 3) {
                     menu.classList.add('hidden');
                     return;
                 }
 
-                if (univAbortController) {
-                    univAbortController.abort();
-                }
-                univAbortController = new AbortController();
+                const sequence = ++searchSequence;
 
                 spinner?.classList.remove('hidden');
                 icon?.classList.add('hidden');
@@ -2529,19 +2658,10 @@
                 menu.classList.remove('hidden');
 
                 try {
-                    const url = `https://univ.annova.my.id/names?q=${encodeURIComponent(q)}&limit=5`;
-                    const res = await fetch(url, {
-                        signal: univAbortController.signal,
-                        headers: {
-                            'Accept': 'application/json'
-                        }
-                    });
+                    const names = await loadUniversitasData();
+                    if (sequence !== searchSequence) return;
 
-                    if (!res.ok) throw new Error('Status respon tidak berhasil: ' + res.status);
-                    const data = await res.json();
-
-                    // Batasi maksimal 5 hasil
-                    const results = (data.names || []).slice(0, 5);
+                    const results = searchUniversitas(names, q, 5);
 
                     if (results.length === 0) {
                         list.innerHTML = `
@@ -2563,12 +2683,12 @@
                         list.innerHTML = html;
                     }
                 } catch (err) {
-                    if (err.name === 'AbortError') return;
+                    if (sequence !== searchSequence) return;
                     console.error('Univ search error:', err);
                     list.innerHTML = `
                         <div class="p-3 text-center text-gray-400">
                             <p class="text-xs">Gagal memuat rekomendasi universitas.</p>
-                            <p class="text-[10px] text-gray-400">Pastikan perangkat Anda terhubung ke internet.</p>
+                            <p class="text-[10px] text-gray-400">Muat ulang halaman lalu coba lagi.</p>
                         </div>
                     `;
                 } finally {

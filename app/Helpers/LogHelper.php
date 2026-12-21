@@ -155,6 +155,14 @@ class LogHelper
     }
 
     /**
+     * Log warning operations such as administrative overrides
+     */
+    public static function warning($request, $aksi, $keterangan = null, ?string $customUser = null, ?string $customRole = null)
+    {
+        return self::log($request, $aksi, $keterangan, 'warning', $customUser, $customRole);
+    }
+
+    /**
      * Log invalid input / validation errors
      */
     public static function invalid($request, $aksi, $errors, ?string $customUser = null, ?string $customRole = null)

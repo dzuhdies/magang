@@ -275,6 +275,21 @@ class StudentController extends Controller
             return back()->with("error", $msg);
         }
 
+        $existingAttendance = Attendance::where("student_id", $studentProfile->id)
+            ->whereDate("date", $today->toDateString())
+            ->first();
+        if ($existingAttendance) {
+            $msg = $existingAttendance->is_permission
+                ? "Anda sudah mengajukan izin untuk hari ini. Presensi masuk tidak dapat dilakukan."
+                : "Anda sudah melakukan absen masuk hari ini pada pukul {$existingAttendance->check_in_time}.";
+            LogHelper::fail(
+                $request,
+                "Absen Masuk Gagal (Sudah Presensi Hari Ini)",
+                "Siswa {$studentProfile->full_name} sudah memiliki data presensi/izin untuk tanggal {$today->toDateString()}.",
+            );
+            return back()->with("error", $msg);
+        }
+
         $building = $studentProfile->building;
 
         $lat = (float) $request->latitude;
@@ -346,25 +361,21 @@ class StudentController extends Controller
         $isTelat = $jamMasuk > $jamTelat;
         $statusKetepatan = $isTelat ? "Terlambat" : "Tepat Waktu";
 
-        Attendance::updateOrCreate(
-            [
-                "student_id" => $studentProfile->id,
-                "date" => $now->toDateString(),
-            ],
-            [
-                "check_in_time" => $jamMasuk,
-                "check_in_photo" => $monthFolder . "/" . $filename,
-                "check_in_latitude" => $lat,
-                "check_in_longitude" => $long,
-                "work_type" => $isWFO,
-                "attendance_status" => true,
-                "punctuality_status" => $statusKetepatan,
-                "is_permission" => false,
-                "leave_type_id" => null,
-                "leave_description" => null,
-                "leave_file" => null,
-            ],
-        );
+        Attendance::create([
+            "student_id" => $studentProfile->id,
+            "date" => $now->toDateString(),
+            "check_in_time" => $jamMasuk,
+            "check_in_photo" => $monthFolder . "/" . $filename,
+            "check_in_latitude" => $lat,
+            "check_in_longitude" => $long,
+            "work_type" => $isWFO,
+            "attendance_status" => true,
+            "punctuality_status" => $statusKetepatan,
+            "is_permission" => false,
+            "leave_type_id" => null,
+            "leave_description" => null,
+            "leave_file" => null,
+        ]);
 
         $wfoStatus = $isWFO
             ? "Hadir (WFO Dalam Gedung)"

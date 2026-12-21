@@ -796,47 +796,33 @@
     </div>
 
     <!-- ================= LOADING OVERLAY ================= -->
-    <div id="loadingOverlay" class="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-black/60 backdrop-blur-xs opacity-0 pointer-events-none transition-all duration-300">
-        <div id="loadingModalCard" class="bg-white rounded-2xl p-6 max-w-xs w-full shadow-2xl flex flex-col items-center text-center transform scale-95 transition-all duration-300 space-y-3">
-            <div class="w-12 h-12 rounded-full border-3 border-gray-200 border-t-gray-900 animate-spin"></div>
-            <div>
-                <h4 id="loadingTitle" class="text-xs font-bold text-gray-900">Memproses...</h4>
-                <p id="loadingSubtitle" class="text-[11px] text-gray-400 mt-0.5">Mohon tunggu sebentar</p>
-            </div>
-        </div>
+    <div id="loadingOverlay" role="status" aria-live="polite" aria-hidden="true"
+        class="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 p-4 bg-black/65 backdrop-blur-xs opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="w-11 h-11 rounded-full border-4 border-white/30 border-t-white animate-spin" aria-hidden="true"></div>
+        <p id="loadingTitle" class="text-sm font-semibold text-white text-center tracking-wide">Memproses...</p>
     </div>
 
     <!-- JavaScript Interactivity Presensi Siswa -->
     <script>
-        function showLoading(title = 'Memproses...', subtitle = 'Mohon tunggu sebentar...', icon = 'camera') {
+        function showLoading(title = 'Memproses...') {
             const overlay = document.getElementById('loadingOverlay');
-            const card = document.getElementById('loadingModalCard');
             const t = document.getElementById('loadingTitle');
-            const s = document.getElementById('loadingSubtitle');
 
             if (t) t.textContent = title;
-            if (s) s.textContent = subtitle;
 
             if (overlay) {
+                overlay.setAttribute('aria-hidden', 'false');
                 overlay.classList.remove('pointer-events-none', 'opacity-0');
                 overlay.classList.add('opacity-100');
-            }
-            if (card) {
-                card.classList.remove('scale-95');
-                card.classList.add('scale-100');
             }
         }
 
         function hideLoading() {
             const overlay = document.getElementById('loadingOverlay');
-            const card = document.getElementById('loadingModalCard');
             if (overlay) {
+                overlay.setAttribute('aria-hidden', 'true');
                 overlay.classList.remove('opacity-100');
                 overlay.classList.add('opacity-0', 'pointer-events-none');
-            }
-            if (card) {
-                card.classList.remove('scale-100');
-                card.classList.add('scale-95');
             }
         }
 

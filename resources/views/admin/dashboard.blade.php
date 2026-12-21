@@ -245,7 +245,7 @@
                         <li>
                             <button onclick="showMainContent('divisi'); closeSidebarMobile();" id="side-nav-divisi"
                                 class="sidebar-nav-link w-full flex items-center justify-between px-3 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition">
-                                <span class="flex items-center gap-3"><i class="fa-solid fa-sitemap w-4 text-center"></i> Divisi & Kuota</span>
+                                <span class="flex items-center gap-3"><i class="fa-solid fa-sitemap w-4 text-center"></i> Master Divisi</span>
                                 <span class="text-xs text-gray-400">{{ $divisis->count() }}</span>
                             </button>
                         </li>
@@ -389,8 +389,8 @@
                         'userEditModal' => ['username', 'password', 'role', 'email', 'nama_lengkap', 'asal_pkl', 'gedung_id', 'divisi_id'],
                         'gedungModal' => ['nama', 'latitude', 'longitude', 'radius_meter'],
                         'gedungEditModal' => ['nama', 'latitude', 'longitude', 'radius_meter'],
-                        'divisiAddModal' => ['nama_divisi', 'kuota', 'deskripsi'],
-                        'divisiEditModal' => ['nama_divisi', 'kuota', 'deskripsi'],
+                        'divisiAddModal' => ['nama_divisi'],
+                        'divisiEditModal' => ['nama_divisi'],
                         'pendaftaranRejectModal' => ['catatan_admin'],
                         'rejectResignationModal' => ['catatan_admin', 'catatan'],
                         'pendaftaranRescheduleModal' => ['tanggal_mulai_saran', 'tanggal_selesai_saran', 'catatan_revisi_jadwal'],
@@ -988,18 +988,18 @@
                         <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white">
                             <div>
                                 <h2 class="text-base font-bold text-gray-900 flex items-center gap-2">
-                                    <span>Divisi & Kuota Magang</span>
+                                    <span>Master Divisi Magang</span>
                                 </h2>
-                                <p class="text-xs text-gray-500 mt-0.5">Kelola divisi penempatan dan batas kapasitas kuota maksimal bersamaan per divisi</p>
+                                <p class="text-xs text-gray-500 mt-0.5">Kelola daftar divisi penempatan. Pengaturan kuota, deskripsi, dan aktivitas dikelola oleh pegawai masing-masing divisi.</p>
                             </div>
 
                             <button onclick="openAddDivisi()"
-                                class="text-xs font-semibold bg-gray-900 text-white hover:bg-black px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 shadow-sm transition">
+                                class="cursor-pointer text-xs font-semibold bg-gray-900 text-white hover:bg-black px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 shadow-sm transition">
                                 <i class="fa-solid fa-plus text-[10px]"></i> Tambah Divisi Baru
                             </button>
                         </div>
 
-                        <!-- Grid Cards Divisi dengan Progress Bar Karniva -->
+                        <!-- Grid Cards Divisi (Monitoring Kuota Read-Only) -->
                         <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#fbfcfd]">
                             @forelse ($divisis as $div)
                             <div class="card p-5 bg-white border border-gray-100 space-y-3.5">
@@ -1016,41 +1016,26 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-1">
-                                        <button onclick="openEditDivisi('{{ route('admin.divisi.update', $div->id) }}', '{{ addslashes($div->nama_divisi) }}', '{{ addslashes($div->deskripsi ?? '') }}', {{ $div->kuota }}, {{ $div->is_active ? 'true' : 'false' }}, {{ json_encode($div->aktivitas_list) }})"
-                                            class="p-1.5 border border-gray-200 rounded-lg hover:bg-gray-100 text-gray-600 transition" title="Edit Divisi & Aktivitas">
+                                        <button type="button" onclick="openEditDivisi('{{ route('admin.divisi.update', $div->id) }}', {{ json_encode($div->nama_divisi) }}, {{ $div->is_active ? 'true' : 'false' }})"
+                                            class="cursor-pointer p-1.5 border border-gray-200 rounded-lg hover:bg-gray-100 text-gray-600 transition" title="Edit Nama & Status Divisi">
                                             <i class="fa-solid fa-pen text-xs"></i>
                                         </button>
                                         <form action="{{ route('admin.divisi.delete', $div->id) }}" method="POST"
                                             onsubmit="return confirm('Apakah Anda yakin ingin menghapus divisi {{ $div->nama_divisi }}?')" class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="p-1.5 border border-rose-200 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition" title="Hapus Divisi">
+                                            <button type="submit" class="cursor-pointer p-1.5 border border-rose-200 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition" title="Hapus Divisi">
                                                 <i class="fa-solid fa-trash-can text-xs"></i>
                                             </button>
                                         </form>
                                     </div>
                                 </div>
 
-                                <p class="text-xs text-gray-500 leading-relaxed">{{ $div->deskripsi ?: 'Tidak ada deskripsi rincian tugas.' }}</p>
+                                <p class="text-[11px] text-gray-500 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">
+                                    Kuota, deskripsi, dan aktivitas kerja diatur oleh pegawai divisi ini melalui menu <strong>Kuota &amp; Desc</strong>.
+                                </p>
 
-                                <!-- Daftar Aktivitas Divisi (Dapat Ditambah/Kurang oleh Admin) -->
-                                <div class="pt-2 border-t border-gray-100 space-y-1.5">
-                                    <div class="flex items-center justify-between text-[11px] font-bold text-gray-700">
-                                        <span class="flex items-center gap-1.5">
-                                            <i class="fa-solid fa-list-check text-teal-600"></i>
-                                            Aktivitas / Kerjaan ({{ count($div->aktivitas_list) }} Kegiatan):
-                                        </span>
-                                    </div>
-                                    <ol class="list-decimal list-inside text-[11px] text-gray-600 space-y-1 bg-gray-50/70 p-2.5 rounded-lg border border-gray-100 max-h-36 overflow-y-auto">
-                                        @forelse($div->aktivitas_list as $act)
-                                            <li class="leading-relaxed">{{ $act }}</li>
-                                        @empty
-                                            <li class="text-gray-400 italic list-none">Belum ada aktivitas ditentukan. Klik edit untuk menambahkan.</li>
-                                        @endforelse
-                                    </ol>
-                                </div>
-
-                                <!-- Progress Kuota (Dihitung per anggota per kepala) -->
+                                <!-- Progress Kuota (Monitoring Read-Only) -->
                                 @php
                                     $terisiCount = $div->terisi_saat_ini;
                                     $kuotaMax = max(1, $div->kuota);
@@ -2139,7 +2124,7 @@
                     </div>
                     <div>
                         <h3 class="text-sm font-bold text-gray-900">Tambah Divisi BPS</h3>
-                        <p class="text-xs text-gray-400">Atur kapasitas kuota kursi bersamaan</p>
+                        <p class="text-xs text-gray-400">Kuota dan deskripsi akan diisi oleh pegawai divisi</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeModal('divisiAddModal')" class="w-7 h-7 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-black flex items-center justify-center">
@@ -2169,33 +2154,9 @@
                     <label class="block text-xs font-medium text-gray-700 mb-1">Nama Divisi</label>
                     <input type="text" name="nama_divisi" required class="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg outline-none focus:border-gray-900" placeholder="Contoh: Neraca Wilayah & Analisis Statistik">
                 </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Deskripsi Tugas</label>
-                    <textarea name="deskripsi" rows="2" class="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg outline-none focus:border-gray-900" placeholder="Uraian singkat bidang pekerjaan..."></textarea>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Kapasitas Kuota Kursi (Bersamaan)</label>
-                    <input type="number" name="kuota" value="4" min="1" max="50" required class="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg outline-none focus:border-gray-900">
-                </div>
-                <!-- Daftar Aktivitas Magang (Per Nomor) -->
-                <div class="space-y-2 pt-2 border-t border-gray-100">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-800">Daftar Aktivitas & Kerjaan Magang</label>
-                            <p class="text-[10px] text-gray-400">Atur per nomor tugas yang dijalankan siswa pada divisi ini</p>
-                        </div>
-                        <button type="button" onclick="addAktivitasRow('addDivisiAktivitasList')"
-                            class="px-2.5 py-1 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold border border-teal-200 transition flex items-center gap-1 shadow-2xs">
-                            <i class="fa-solid fa-plus text-[10px]"></i>
-                            <span>Tambah Nomor</span>
-                        </button>
-                    </div>
-                    <div id="addDivisiAktivitasList" class="space-y-2 max-h-48 overflow-y-auto pr-1">
-                        <!-- Diisi via JS -->
-                    </div>
-                </div>
 
                 <div class="flex items-center gap-2 pt-1">
+                    <input type="hidden" name="is_active" value="0">
                     <input type="checkbox" name="is_active" id="divisiAddActive" value="1" checked class="w-4 h-4 rounded text-gray-900">
                     <label for="divisiAddActive" class="text-xs font-medium text-gray-800">Aktifkan pendaftaran untuk divisi ini</label>
                 </div>
@@ -2223,8 +2184,8 @@
                         <i class="fa-solid fa-pen-to-square"></i>
                     </div>
                     <div>
-                        <h3 class="text-sm font-bold text-gray-900">Edit Divisi & Kuota</h3>
-                        <p class="text-xs text-gray-400">Perbarui kuota kapasitas atau deskripsi</p>
+                        <h3 class="text-sm font-bold text-gray-900">Edit Divisi</h3>
+                        <p class="text-xs text-gray-400">Perbarui nama atau status aktif divisi</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeModal('divisiEditModal')" class="w-7 h-7 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-black flex items-center justify-center">
@@ -2254,31 +2215,6 @@
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Nama Divisi</label>
                     <input type="text" name="nama_divisi" id="editDivisiNama" required class="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg outline-none focus:border-gray-900">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Deskripsi Tugas</label>
-                    <textarea name="deskripsi" id="editDivisiDeskripsi" rows="2" class="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg outline-none focus:border-gray-900"></textarea>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Kapasitas Kuota Kursi</label>
-                    <input type="number" name="kuota" id="editDivisiKuota" min="1" max="50" required class="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg outline-none focus:border-gray-900">
-                </div>
-                <!-- Daftar Aktivitas Magang (Per Nomor) -->
-                <div class="space-y-2 pt-2 border-t border-gray-100">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-800">Daftar Aktivitas & Kerjaan Magang</label>
-                            <p class="text-[10px] text-gray-400">Ubah per nomor atau tambah/kurang nomor aktivitas</p>
-                        </div>
-                        <button type="button" onclick="addAktivitasRow('editDivisiAktivitasList')"
-                            class="px-2.5 py-1 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold border border-teal-200 transition flex items-center gap-1 shadow-2xs">
-                            <i class="fa-solid fa-plus text-[10px]"></i>
-                            <span>Tambah Nomor</span>
-                        </button>
-                    </div>
-                    <div id="editDivisiAktivitasList" class="space-y-2 max-h-48 overflow-y-auto pr-1">
-                        <!-- Diisi via JS -->
-                    </div>
                 </div>
 
                 <div class="flex items-center gap-2 pt-1">
@@ -2727,6 +2663,12 @@
                         ? anggota.cv_path
                         : (anggota.cv_path.startsWith('storage/') ? `{{ url('/') }}/${anggota.cv_path}` : `{{ asset('storage') }}/${anggota.cv_path}`);
                 }
+                let suratPengantarUrl = null;
+                if (anggota.surat_pengantar_path) {
+                    suratPengantarUrl = anggota.surat_pengantar_path.startsWith('http')
+                        ? anggota.surat_pengantar_path
+                        : (anggota.surat_pengantar_path.startsWith('storage/') ? `{{ url('/') }}/${anggota.surat_pengantar_path}` : `{{ asset('storage') }}/${anggota.surat_pengantar_path}`);
+                }
                 let portoUrl = null;
                 if (anggota.portofolio_path) {
                     portoUrl = anggota.portofolio_path.startsWith('http')
@@ -2758,13 +2700,20 @@
                             <div><span class="text-gray-400">WhatsApp/HP:</span> <strong class="text-gray-800">${memberPhone}</strong></div>
                             <div><span class="text-gray-400">Email:</span> <strong class="text-gray-800">${memberEmail}</strong></div>
                         </div>
-                        <div class="pt-2 border-t border-gray-100 flex items-center gap-2">
+                        <div class="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-2">
                             ${cvUrl ? `
                                 <a href="${cvUrl}" target="_blank" class="px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 text-xs font-medium transition flex items-center gap-1.5">
                                     <i class="fa-solid fa-file-pdf text-rose-500"></i>
                                     <span>Download / Lihat CV</span>
                                 </a>
                             ` : '<span class="text-xs text-gray-400">CV tidak tersedia</span>'}
+
+                            ${suratPengantarUrl ? `
+                                <a href="${suratPengantarUrl}" target="_blank" class="px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 text-xs font-medium transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-pdf text-rose-500"></i>
+                                    <span>Lihat Surat Pengantar</span>
+                                </a>
+                            ` : ''}
 
                             ${portoUrl ? `
                                 <a href="${portoUrl}" target="_blank" class="px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 text-xs font-medium transition flex items-center gap-1.5">
@@ -3378,90 +3327,16 @@
             showModal('pendaftaranRejectModal');
         }
 
-        // ================= PENGELOLAAN AKTIVITAS DIVISI =================
-        function renderAktivitasList(containerId, items) {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-            container.innerHTML = '';
-            const list = (items && items.length > 0) ? items : [''];
-            list.forEach(val => {
-                addAktivitasRow(containerId, val);
-            });
-        }
-
-        function addAktivitasRow(containerId, val = '') {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-            const count = container.querySelectorAll('.aktivitas-row').length + 1;
-            const row = document.createElement('div');
-            row.className = 'aktivitas-row flex items-center gap-2';
-            const escapedVal = (val || '').replace(/"/g, '&quot;');
-            row.innerHTML = `
-                <span class="row-number w-5 h-5 rounded-full bg-gray-100 text-gray-700 font-bold text-[10px] flex items-center justify-center shrink-0 border border-gray-200">
-                    ${count}
-                </span>
-                <input type="text" name="aktivitas[]" value="${escapedVal}" required
-                    placeholder="Aktivitas / tugas ke-${count}..."
-                    class="flex-1 px-3 py-1.5 text-xs border border-gray-200 rounded-lg outline-none focus:border-gray-900 bg-white">
-                <button type="button" onclick="removeAktivitasRow(this)"
-                    class="w-7 h-7 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition shrink-0" title="Hapus nomor ini">
-                    <i class="fa-solid fa-trash-can text-xs"></i>
-                </button>
-            `;
-            container.appendChild(row);
-            reindexAktivitasRows(containerId);
-        }
-
-        function removeAktivitasRow(btn) {
-            const container = btn.closest('#addDivisiAktivitasList, #editDivisiAktivitasList');
-            const row = btn.closest('.aktivitas-row');
-            if (container && row) {
-                if (container.querySelectorAll('.aktivitas-row').length <= 1) {
-                    row.querySelector('input').value = '';
-                    return;
-                }
-                row.remove();
-                reindexAktivitasRows(container.id);
-            }
-        }
-
-        function reindexAktivitasRows(containerId) {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-            container.querySelectorAll('.aktivitas-row').forEach((row, idx) => {
-                const numSpan = row.querySelector('.row-number');
-                if (numSpan) numSpan.textContent = idx + 1;
-                const input = row.querySelector('input');
-                if (input && !input.value) {
-                    input.placeholder = `Aktivitas / tugas ke-${idx + 1}...`;
-                }
-            });
-        }
-
+        // ================= PENGELOLAAN MASTER DIVISI =================
         function openAddDivisi() {
-            renderAktivitasList('addDivisiAktivitasList', ['']);
             showModal('divisiAddModal');
         }
 
-        function openEditDivisi(actionUrl, nama_divisi, deskripsi, kuota, is_active, activitiesData) {
+        function openEditDivisi(actionUrl, nama_divisi, is_active) {
             const form = document.getElementById('formEditDivisi');
             form.action = actionUrl;
             document.getElementById('editDivisiNama').value = nama_divisi;
-            document.getElementById('editDivisiDeskripsi').value = deskripsi || '';
-            document.getElementById('editDivisiKuota').value = kuota;
             document.getElementById('editDivisiIsActive').checked = Boolean(is_active);
-
-            let activities = [];
-            if (Array.isArray(activitiesData)) {
-                activities = activitiesData;
-            } else if (typeof activitiesData === 'string') {
-                try {
-                    activities = JSON.parse(activitiesData);
-                } catch(e) {
-                    activities = [];
-                }
-            }
-            renderAktivitasList('editDivisiAktivitasList', activities);
             showModal('divisiEditModal');
         }
 

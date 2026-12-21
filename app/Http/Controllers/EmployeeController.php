@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use App\Helpers\LogHelper;
 use App\Models\StudentProfile;
 use App\Models\Building;
@@ -194,6 +195,9 @@ class EmployeeController extends Controller
 
         $pendingCount = $pendaftarans->where('status', 'pending')->count();
         $divisis = Division::where('is_active', true)->orderBy('name')->get();
+        $managedDivisions = ($employee && $employee->division_id)
+            ? Division::where('id', $employee->division_id)->get()
+            : Division::orderBy('name')->get();
 
         // Logbook: jumlah yang menunggu review (dibatasi divisi pegawai bila ada, tanpa role admin)
         $logbookQuery = \App\Models\Logbook::query()
@@ -206,9 +210,19 @@ class EmployeeController extends Controller
         $logbookReviewEnabled = $logbookReviewEnabled === null || $logbookReviewEnabled === '1' || $logbookReviewEnabled === 'true';
 
         // Data review logbook (untuk tab Logbook Magang)
-        $logDari = $request->filled('dari') ? $request->dari : ($request->filled('tanggal') ? $request->tanggal : null);
-        $logKe = $request->filled('ke') ? $request->ke : ($request->filled('tanggal') ? $request->tanggal : null);
-        if ($logDari && $logKe && $logDari > $logKe) {
+        $logDari = $this->parseFlexibleDate($request->input('dari'))
+            ?: $this->parseFlexibleDate($request->input('tanggal'));
+        $logKe = $this->parseFlexibleDate($request->input('ke'))
+            ?: $this->parseFlexibleDate($request->input('tanggal'));
+
+        if (!$logDari && !$logKe) {
+            $logDari = $todayDate;
+            $logKe = $todayDate;
+        } elseif ($logDari && !$logKe) {
+            $logKe = $logDari;
+        } elseif (!$logDari && $logKe) {
+            $logDari = $logKe;
+        } elseif ($logDari > $logKe) {
             $tmp = $logDari; $logDari = $logKe; $logKe = $tmp;
         }
 
@@ -217,7 +231,6 @@ class EmployeeController extends Controller
 
         if ($useStudentScheduleRows) {
             $todayCarbon = Carbon::today();
-            $hasExplicitDateFilter = (bool) ($logDari || $logKe);
 
             $studentLogQuery = clone $baseStudentQuery;
             if ($request->filled('q')) {
@@ -225,32 +238,20 @@ class EmployeeController extends Controller
                 $studentLogQuery->where(fn ($q) => $q->where('full_name', 'like', $term)->orWhere('institution', 'like', $term));
             }
 
-            if ($hasExplicitDateFilter) {
-                $rangeStart = $logDari ?: $logKe;
-                $rangeEnd = $logKe ?: $logDari;
-                $studentLogQuery->where(function ($q) use ($rangeStart, $rangeEnd) {
-                    $q->where(function ($p) use ($rangeStart, $rangeEnd) {
-                        $p->where('start_date', '<=', $rangeEnd)
-                          ->where('end_date', '>=', $rangeStart);
-                    })->orWhereHas('logbooks', fn ($lq) => $lq->whereBetween('date', [$rangeStart, $rangeEnd]));
-                });
-                $scheduleStudents = $studentLogQuery
-                    ->with(['division', 'building', 'logbooks' => fn ($lq) => $lq->whereBetween('date', [$rangeStart, $rangeEnd])->with('reviewer')])
-                    ->orderBy('full_name', 'asc')
-                    ->get();
-                $effectiveStart = Carbon::parse($rangeStart)->startOfDay();
-                $effectiveEnd = Carbon::parse($rangeEnd)->startOfDay();
-            } else {
-                // Default tanpa filter tanggal: tampilkan seluruh hari kerja peserta dari start_date sampai end_date
-                $scheduleStudents = $studentLogQuery
-                    ->with(['division', 'building', 'logbooks.reviewer'])
-                    ->orderBy('full_name', 'asc')
-                    ->get();
-                $minStart = $scheduleStudents->map(fn ($s) => $s->getRawOriginal('start_date'))->filter()->map(fn ($d) => substr((string) $d, 0, 10))->min();
-                $maxEnd = $scheduleStudents->map(fn ($s) => $s->getRawOriginal('end_date'))->filter()->map(fn ($d) => substr((string) $d, 0, 10))->max();
-                $effectiveStart = $minStart ? Carbon::parse($minStart)->startOfDay() : $todayCarbon->copy()->startOfMonth();
-                $effectiveEnd = $maxEnd ? Carbon::parse($maxEnd)->startOfDay() : $todayCarbon->copy();
-            }
+            $studentLogQuery->where(function ($q) use ($logDari, $logKe) {
+                $q->where(function ($p) use ($logDari, $logKe) {
+                    $p->where('start_date', '<=', $logKe)
+                      ->where('end_date', '>=', $logDari);
+                })->orWhereHas('logbooks', fn ($lq) => $lq->whereBetween('date', [$logDari, $logKe]));
+            });
+
+            $scheduleStudents = $studentLogQuery
+                ->with(['division', 'building', 'logbooks' => fn ($lq) => $lq->whereBetween('date', [$logDari, $logKe])->with('reviewer')])
+                ->orderBy('full_name', 'asc')
+                ->get();
+
+            $effectiveStart = Carbon::parse($logDari)->startOfDay();
+            $effectiveEnd = Carbon::parse($logKe)->startOfDay();
 
             $cutoffH2 = $todayCarbon->copy()->subDays(2);
             $combinedRows = collect();
@@ -262,6 +263,7 @@ class EmployeeController extends Controller
                 foreach ($datesDesc as $d) {
                     $dateStr = $d->toDateString();
                     $isWeekend = $d->isWeekend();
+                    $isFuture = $d->gt($todayCarbon);
 
                     foreach ($scheduleStudents as $st) {
                         $existingLog = $st->logbooks->first(fn ($lb) => $lb->date && $lb->date->toDateString() === $dateStr);
@@ -272,8 +274,8 @@ class EmployeeController extends Controller
                             continue;
                         }
 
-                        // Sabtu & Minggu libur: tidak dicatat jika kosong
-                        if ($isWeekend) {
+                        // Sabtu, Minggu, dan tanggal mendatang tidak dicatat sebagai logbook kosong
+                        if ($isWeekend || $isFuture) {
                             continue;
                         }
 
@@ -283,7 +285,6 @@ class EmployeeController extends Controller
 
                         if ($inPeriod) {
                             $isMissed = $d->lte($cutoffH2);
-                            $isFuture = $d->gt($todayCarbon);
                             $combinedRows->push((object) [
                                 'id' => null,
                                 'is_virtual' => true,
@@ -291,13 +292,13 @@ class EmployeeController extends Controller
                                 'date' => $d->copy(),
                                 'activity' => $isMissed
                                     ? 'Tidak mengisi logbook (melewati batas H+1)'
-                                    : ($isFuture ? 'Jadwal magang mendatang' : 'Belum mengisi logbook'),
+                                    : 'Belum mengisi logbook',
                                 'result' => null,
                                 'status' => $isMissed ? 'missed' : 'empty',
-                                'status_label' => $isMissed ? 'Kosong (Terlewat)' : ($isFuture ? 'Terjadwal' : 'Belum Mengisi'),
+                                'status_label' => $isMissed ? 'Kosong (Terlewat)' : 'Belum Mengisi',
                                 'status_badge' => $isMissed
                                     ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                    : ($isFuture ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-gray-100 text-gray-600 border-gray-200'),
+                                    : 'bg-gray-100 text-gray-600 border-gray-200',
                                 'review_note' => null,
                             ]);
                         }
@@ -316,14 +317,9 @@ class EmployeeController extends Controller
                 ['path' => $request->url(), 'query' => $request->query()]
             );
         } else {
-            $logbookBase = (clone $logbookQuery)->where('status', $statusFilter);
-            if ($logDari && $logKe) {
-                $logbookBase->whereBetween('date', [$logDari, $logKe]);
-            } elseif ($logDari) {
-                $logbookBase->whereDate('date', $logDari);
-            } elseif ($logKe) {
-                $logbookBase->whereDate('date', $logKe);
-            }
+            $logbookBase = (clone $logbookQuery)
+                ->where('status', $statusFilter)
+                ->whereBetween('date', [$logDari, $logKe]);
             if ($request->filled('q')) {
                 $term = '%' . trim($request->q) . '%';
                 $logbookBase->whereHas('student', fn ($q) => $q
@@ -635,9 +631,12 @@ class EmployeeController extends Controller
             'pendaftarans',
             'pendingCount',
             'divisis',
+            'managedDivisions',
             'activeTab',
             'logbookPendingCount',
             'logbookReviewEnabled',
+            'logDari',
+            'logKe',
             'logbooks',
             'logbookStats',
             'logbookPayload',
@@ -945,5 +944,83 @@ class EmployeeController extends Controller
         }
 
         return back()->with('success', 'Pesan apresiasi berhasil disimpan dan akan tampil di halaman riwayat akun siswa.');
+    }
+
+    public function updateDivisi(Request $request, $id)
+    {
+        $user = Auth::user();
+        $employee = $user->employeeProfile;
+        $divisi = Division::findOrFail($id);
+
+        // Pegawai yang terikat pada satu divisi hanya boleh mengubah divisinya sendiri
+        if ($employee && $employee->division_id && (int) $employee->division_id !== (int) $divisi->id) {
+            LogHelper::fail($request, 'Update Divisi Ditolak', "Pegawai mencoba mengubah divisi di luar penugasannya (Divisi ID #{$id}).");
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki wewenang mengubah divisi di luar penugasan Anda.',
+                ], 403);
+            }
+            abort(403, 'Anda tidak memiliki wewenang mengubah divisi di luar penugasan Anda.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'kuota' => 'required|integer|min:1|max:100',
+            'deskripsi' => 'nullable|string|max:2000',
+            'aktivitas' => 'nullable|array',
+            'aktivitas.*' => 'nullable|string|max:500',
+            'is_active' => 'nullable|boolean',
+        ], [
+            'kuota.required' => 'Kuota divisi wajib diisi.',
+            'kuota.integer' => 'Kuota divisi harus berupa angka.',
+            'kuota.min' => 'Kuota minimal 1 orang.',
+            'kuota.max' => 'Kuota maksimal 100 orang.',
+        ]);
+
+        if ($validator->fails()) {
+            LogHelper::invalid($request, 'Update Kuota & Deskripsi Divisi (Salah Isi)', $validator->errors());
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'errors' => $validator->errors(),
+                    'message' => $validator->errors()->first(),
+                ], 422);
+            }
+            return redirect()
+                ->route('pegawai.absensi.rekap', ['tab' => 'kuota'])
+                ->withErrors($validator)
+                ->withInput();
+        }
+
+        $aktivitasInput = $request->input('aktivitas', []);
+        $aktivitas = is_array($aktivitasInput)
+            ? array_values(array_filter(array_map('trim', $aktivitasInput), fn ($item) => $item !== ''))
+            : [];
+
+        $divisi->update([
+            'description' => $request->deskripsi,
+            'quota' => (int) $request->kuota,
+            'is_active' => $request->boolean('is_active'),
+            'activities' => $aktivitas,
+        ]);
+
+        LogHelper::success(
+            $request,
+            'Update Kuota & Deskripsi Divisi',
+            "Pegawai memperbarui divisi {$divisi->nama_divisi} (kuota: {$divisi->kuota}, aktivitas: " . count($aktivitas) . ")."
+        );
+
+        $message = "Kuota, deskripsi, dan aktivitas divisi '{$divisi->nama_divisi}' berhasil diperbarui.";
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'redirect' => route('pegawai.absensi.rekap', ['tab' => 'kuota']),
+            ]);
+        }
+
+        return redirect()
+            ->route('pegawai.absensi.rekap', ['tab' => 'kuota'])
+            ->with('success', $message);
     }
 }

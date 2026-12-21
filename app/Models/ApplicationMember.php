@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ApplicationMember extends Model
 {
+
+    use HasFactory;
     protected $table = 'application_members';
 
     protected $fillable = [
@@ -17,6 +20,7 @@ class ApplicationMember extends Model
         'major',
         'phone',
         'cv_path',
+        'surat_pengantar_path',
         'portofolio_path',
         'is_leader',
         // Backward-compatibility

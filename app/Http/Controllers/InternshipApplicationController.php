@@ -182,6 +182,7 @@ class InternshipApplicationController extends Controller
             $institutionKey => 'required|string|max:150',
             $majorKey => 'required|string|max:100',
             $phoneKey => 'required|string|max:25',
+            'surat_pengantar' => 'nullable|file|mimes:pdf|max:3072',
             'portofolio_file' => 'nullable|file|mimes:pdf|max:10240',
             'portofolio_url' => 'nullable|url|max:255',
         ];
@@ -200,6 +201,8 @@ class InternshipApplicationController extends Controller
             'cv.required' => 'Curriculum Vitae (CV) wajib diunggah dalam format PDF.',
             'cv.mimes' => 'Berkas CV harus berformat PDF.',
             'cv.max' => 'Ukuran berkas CV maksimal 3 MB.',
+            'surat_pengantar.mimes' => 'Berkas surat pengantar kampus harus berformat PDF.',
+            'surat_pengantar.max' => 'Ukuran berkas surat pengantar kampus maksimal 3 MB.',
             'portofolio_file.mimes' => 'Berkas portofolio harus berformat PDF.',
             'portofolio_file.max' => 'Ukuran berkas portofolio maksimal 10 MB.',
             'portofolio_url.url' => 'Format URL portofolio tidak valid (gunakan awalan http:// atau https://).',
@@ -213,6 +216,7 @@ class InternshipApplicationController extends Controller
         }
 
         $folderCv = 'pendaftaran/cv/' . date('Y-m');
+        $folderSuratPengantar = 'pendaftaran/surat-pengantar/' . date('Y-m');
         $folderPorto = 'pendaftaran/portofolio/' . date('Y-m');
 
         $cvPath = $profile ? $profile->cv_path : null;
@@ -222,6 +226,15 @@ class InternshipApplicationController extends Controller
             }
             $cvName = 'cv_' . $user->id . '_' . time() . '.pdf';
             $cvPath = $request->file('cv')->storeAs($folderCv, $cvName, 'public');
+        }
+
+        $suratPengantarPath = $profile ? $profile->surat_pengantar_path : null;
+        if ($request->hasFile('surat_pengantar')) {
+            if ($suratPengantarPath && Storage::disk('public')->exists($suratPengantarPath)) {
+                Storage::disk('public')->delete($suratPengantarPath);
+            }
+            $suratName = 'surat_pengantar_' . $user->id . '_' . time() . '.pdf';
+            $suratPengantarPath = $request->file('surat_pengantar')->storeAs($folderSuratPengantar, $suratName, 'public');
         }
 
         $portoPath = $profile ? $profile->portofolio_path : null;
@@ -243,6 +256,7 @@ class InternshipApplicationController extends Controller
                 'major' => $request->input($majorKey),
                 'phone' => $request->input($phoneKey),
                 'cv_path' => $cvPath,
+                'surat_pengantar_path' => $suratPengantarPath,
                 'portofolio_path' => $portoPath,
                 'portofolio_url' => $portoUrl,
             ]
@@ -583,6 +597,7 @@ class InternshipApplicationController extends Controller
                 'major' => $userProfile->major,
                 'phone' => $userProfile->phone,
                 'cv_path' => $userProfile->cv_path,
+                'surat_pengantar_path' => $userProfile->surat_pengantar_path,
                 'portofolio_path' => $userProfile->portofolio_path ?: $userProfile->portofolio_url,
                 'is_leader' => true,
             ]);
@@ -599,6 +614,7 @@ class InternshipApplicationController extends Controller
                     'major' => $memberProfile->major,
                     'phone' => $memberProfile->phone,
                     'cv_path' => $memberProfile->cv_path,
+                    'surat_pengantar_path' => $memberProfile->surat_pengantar_path,
                     'portofolio_path' => $memberProfile->portofolio_path ?: $memberProfile->portofolio_url,
                     'is_leader' => false,
                 ]);

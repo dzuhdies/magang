@@ -19,6 +19,7 @@ class ParticipantProfile extends Model
         'major',
         'phone',
         'cv_path',
+        'surat_pengantar_path',
         'portofolio_path',
         'portofolio_url',
         // Backward-compatibility

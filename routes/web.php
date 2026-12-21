@@ -35,7 +35,7 @@ Route::get('/public/storage/absen/{path}', [StudentController::class, 'showFotoA
     ->name('absensi.photo.legacy');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
-Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+Route::post('/login', [AuthController::class, 'login'])->name('login.submit')->middleware('throttle:login');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register')->middleware('guest');
 Route::get('/register/check-username', [AuthController::class, 'checkUsername'])->name('register.check_username');
 Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
@@ -108,6 +108,7 @@ Route::middleware(['auth', 'role:pegawai'])->group(function () {
     Route::post('/pegawai/progres/{progress}/approve', [StudentProgressController::class, 'approve'])->name('pegawai.progres.approve');
     Route::post('/pegawai/progres/{progress}/reject', [StudentProgressController::class, 'reject'])->name('pegawai.progres.reject');
     Route::post('/pegawai/sertifikat/terbitkan', [CertificateController::class, 'issue'])->name('pegawai.sertifikat.terbitkan');
+    Route::put('/pegawai/divisi/{id}', [EmployeeController::class, 'updateDivisi'])->name('pegawai.divisi.update');
 });
 
 Route::middleware(['auth', 'role:siswa'])->group(function () {
@@ -124,8 +125,11 @@ Route::middleware(['auth', 'role:siswa'])->group(function () {
     Route::get('/siswa/logbook/export', [LogbookController::class, 'exportMonthly'])->name('siswa.logbook.export');
     Route::get('/siswa/progres/data', [StudentProgressController::class, 'getProgressData'])->name('siswa.progres.data');
     Route::post('/siswa/progres/upload', [StudentProgressController::class, 'upload'])->name('siswa.progres.upload');
-    Route::get('/siswa/progres/{progress}/download', [StudentProgressController::class, 'download'])->name('siswa.progres.download');
 });
+
+// Download progress files is available to the owning student and to staff/admin.
+Route::middleware(['auth'])->get('/siswa/progres/{progress}/download', [StudentProgressController::class, 'download'])
+    ->name('siswa.progres.download');
 
 // Portal Pendaftaran Magang (Calon Peserta / Siswa)
 Route::middleware(['auth'])->group(function () {

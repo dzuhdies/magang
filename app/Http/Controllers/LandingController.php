@@ -17,23 +17,25 @@ class LandingController extends Controller
      */
     public function index()
     {
-        $divisis = Division::where('is_active', true)->orderBy('name')->get();
-        $gedung = Building::first();
-        $totalSiswaSelesai = User::where('role', 'calon_peserta')->whereHas('studentProfile')->count();
-        $totalSiswaAktif = User::where('role', 'siswa')->count();
-
-        // Tentukan URL dashboard untuk user yang sedang login
-        $dashboardUrl = null;
         if (Auth::check()) {
-            $user = Auth::user();
-            $dashboardUrl = match ($user->role) {
+            $dashboardUrl = match (Auth::user()->role) {
                 'admin' => route('admin.dashboard'),
                 'pegawai' => route('pegawai.absensi.rekap'),
                 'siswa' => route('siswa.absen.form'),
                 'calon_peserta' => route('pendaftaran.index'),
-                default => '/login',
+                default => null,
             };
+
+            if ($dashboardUrl) {
+                return redirect()->to($dashboardUrl);
+            }
         }
+
+        $divisis = Division::where('is_active', true)->orderBy('name')->get();
+        $gedung = Building::first();
+        $totalSiswaSelesai = User::where('role', 'calon_peserta')->whereHas('studentProfile')->count();
+        $totalSiswaAktif = User::where('role', 'siswa')->count();
+        $dashboardUrl = null;
 
         return view('landing', compact('divisis', 'gedung', 'totalSiswaSelesai', 'totalSiswaAktif', 'dashboardUrl'));
     }

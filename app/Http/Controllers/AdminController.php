@@ -387,7 +387,8 @@ class AdminController extends Controller
         $validator = Validator::make($request->all(), [
             'nama_divisi' => 'required|string|max:150|unique:divisions,name',
             'deskripsi' => 'nullable|string',
-            'kuota' => 'required|integer|min:1|max:100',
+            'kuota' => 'nullable|integer|min:1|max:100',
+            'is_active' => 'nullable|boolean',
         ], [
             'nama_divisi.unique' => 'Nama divisi sudah ada.',
             'kuota.min' => 'Kuota minimal 1 orang.',
@@ -410,12 +411,12 @@ class AdminController extends Controller
         $divisi = Division::create([
             'name' => $request->nama_divisi,
             'description' => $request->deskripsi,
-            'quota' => (int) $request->kuota,
-            'is_active' => true,
+            'quota' => $request->filled('kuota') ? (int) $request->kuota : 4,
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
             'activities' => $aktivitas,
         ]);
 
-        LogHelper::success($request, 'Tambah Divisi Berhasil', "Admin menambahkan divisi baru: {$divisi->nama_divisi} dengan kuota {$divisi->kuota}");
+        LogHelper::success($request, 'Tambah Divisi Berhasil', "Admin menambahkan divisi baru: {$divisi->nama_divisi}");
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json(['success' => true, 'message' => "Divisi '{$divisi->nama_divisi}' berhasil ditambahkan."]);
@@ -431,7 +432,7 @@ class AdminController extends Controller
         $validator = Validator::make($request->all(), [
             'nama_divisi' => ['required', 'string', 'max:150', Rule::unique('divisions', 'name')->ignore($divisi->id)],
             'deskripsi' => 'nullable|string',
-            'kuota' => 'required|integer|min:1|max:100',
+            'kuota' => 'nullable|integer|min:1|max:100',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -443,19 +444,25 @@ class AdminController extends Controller
             return back()->withErrors($validator)->withInput();
         }
 
-        $aktivitasInput = $request->input('aktivitas', []);
-        $aktivitas = [];
-        if (is_array($aktivitasInput)) {
-            $aktivitas = array_values(array_filter(array_map('trim', $aktivitasInput)));
+        // Admin mengelola master nama & status divisi; kuota, deskripsi, dan aktivitas dikelola pegawai divisi
+        $payload = [
+            'name' => $request->nama_divisi,
+            'is_active' => $request->boolean('is_active'),
+        ];
+        if ($request->has('deskripsi')) {
+            $payload['description'] = $request->deskripsi;
+        }
+        if ($request->filled('kuota')) {
+            $payload['quota'] = (int) $request->kuota;
+        }
+        if ($request->has('aktivitas')) {
+            $aktivitasInput = $request->input('aktivitas', []);
+            $payload['activities'] = is_array($aktivitasInput)
+                ? array_values(array_filter(array_map('trim', $aktivitasInput)))
+                : [];
         }
 
-        $divisi->update([
-            'name' => $request->nama_divisi,
-            'description' => $request->deskripsi,
-            'quota' => (int) $request->kuota,
-            'is_active' => $request->boolean('is_active'),
-            'activities' => $aktivitas,
-        ]);
+        $divisi->update($payload);
 
         LogHelper::success($request, 'Update Divisi Berhasil', "Admin memperbarui divisi: {$divisi->nama_divisi}");
 
@@ -1003,7 +1010,7 @@ class AdminController extends Controller
             }
 
             return back()->with('success', "Peserta magang telah resmi diberhentikan dari program magang. Alasan pemberhentian telah tercatat di riwayat.");
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
             LogHelper::fail($request, 'Pemberhentian Siswa Error', $e->getMessage());
             if ($request->ajax() || $request->wantsJson()) {
